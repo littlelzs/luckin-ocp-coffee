@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08225c">
-<title>让 AI 点一杯咖啡 · 瑞幸 × OCP 开放商业协议</title>
-<meta name="description" content="OCP 开放商业协议 × 瑞幸真实数据：AI 负责发现、检索、比价、实时预览，下单的决定永远留给人。浙大 AI 技术应用与实操课第五讲作品。">
+<title>让 AI 点一杯咖啡 · 瑞幸 × OCP 开放商业协议（实时真调 MCP）</title>
+<meta name="description" content="OCP 开放商业协议 × 瑞幸官方 MCP：页面现场真调 MCP 网关查店、搜品、实时预览；探测不到本机 Bridge 时自动回退录制数据。下单的决定永远留给人。浙大 AI 技术应用与实操课第五讲作品。">
 <style>
 :root{
   --counter:#08225c;
@@ -182,19 +182,37 @@ body{
   body{padding:18px 8px 88px}
 }
 </style>
+/* ===== live/replay 模式指示 ===== */
+.mode{margin-top:10px;font-size:11.5px;border-radius:4px;padding:6px 9px;text-align:left;line-height:1.6}
+.mode.live{background:#eaf6ee;border:1px solid #b9dcc6;color:#136a38}
+.mode.replay{background:#fdf8e9;border:1px solid #e6d9a8;color:#7d6620}
+/* ===== 报文框 ===== */
+.wire{margin:8px 0 2px}
+.wirebox{border:1px dashed #c9c5b6;border-radius:4px;background:#fff;font-size:11px}
+.wirebox summary{cursor:pointer;padding:7px 9px;font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);list-style:none}
+.wirebox summary::-webkit-details-marker{display:none}
+.wirebox summary::before{content:"▸ ";color:var(--luckin)}
+.wirebox[open] summary::before{content:"▾ "}
+.wirebox.err{border-color:#e9b9c2;background:#fdf3f5}
+.wirebox.err summary::before{content:"✕ ";color:var(--red)}
+.wirebox.replay summary::before{content:"📼 "}
+.wirebody{padding:0 9px 9px;font-family:var(--mono);font-size:10.5px;line-height:1.6;color:#39435a;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.wirebody b{color:var(--luckin)}
+.replaytag.live{background:#eaf6ee;border-color:#b9dcc6;color:#136a38}
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
     <b>瑞幸 × OCP 开放商业协议</b> · AI Agent 点单演示<br>
-    数据来自瑞幸官方 MCP 真实接口（录制回放，零密钥 · 零真实交易）
+    <span id="topbar-mode">正在探测本机 Bridge…</span>
   </div>
 
   <div class="receipt" id="receipt">
     <div class="rhead">
       <span class="rbrand">☕ LUCKIN × OCP</span>
-      <div class="rstore" id="r-store">浙江大学紫金港校区店</div>
-      <div class="rmeta" id="r-meta">加载中…</div>
+      <div class="rstore" id="r-store">加载中…</div>
+      <div class="rmeta" id="r-meta"></div>
+      <div id="modebox"></div>
     </div>
 
     <div class="rail" id="rail">
@@ -207,14 +225,14 @@ body{
       <div style="text-align:center">
         <h1 style="font-size:24px;font-weight:900;line-height:1.5;margin:0">让 AI 点一杯咖啡</h1>
         <div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;line-height:1.8">
-          OCP 开放商业协议 × 瑞幸真实数据<br>
-          AI 负责发现、检索、比价、预览<br>
+          OCP 开放商业协议 × 瑞幸官方 MCP<br>
+          页面<b>现场真调</b>网关：查店 · 搜品 · 实时预览<br>
           <b style="color:var(--red)">下单的决定，永远留给人</b>
         </div>
       </div>
       <button class="btn" id="b-start">▶ 开始打印这张小票</button>
-      <div style="font-size:10.5px;color:#a09b8b;text-align:center;padding:2px 0 8px">
-        互动演示 · 约 1 分钟 · 随时可改预算和商品
+      <div style="font-size:10.5px;color:#a09b8b;text-align:center;padding:2px 0 8px" id="start-hint">
+        互动演示 · 约 1 分钟 · 每一步都能看到真实 JSON-RPC 报文
       </div>
     </section>
 
@@ -226,21 +244,23 @@ body{
       <div class="chips"><span class="chip">POST /ocp/catalogs/search</span><span class="chip">"咖啡"</span></div>
       <table class="kv" id="hint-kv"></table>
       <div class="hintbox">拿到 <b>CatalogRouteHint</b>（路由提示）后，AI 直连源 Catalog——登记节点只管"去哪查"，不经手任何商品数据。</div>
-      <button class="btn" id="b-s1">下一步 · 搜商品 →</button>
+      <button class="btn" id="b-s1">下一步 · 查门店和菜单 →</button>
     </section>
 
     <!-- S2 搜商品 -->
     <section class="step" id="s2">
       <hr class="dash">
       <div class="stitle"><span class="snum">02</span><h2>搜商品 · 改条件试试</h2></div>
-      <div class="snote">9 款真实在售商品（快照入库）。拉动预算或输入关键词，列表会跟着变——选一杯。</div>
-      <div class="chips"><span class="chip">POST /ocp/query</span><span class="chip">ocp.query.keyword.v1</span></div>
+      <div class="snote" id="s2-note">每输入一个关键词，页面就向瑞幸 MCP 发一次 <b>searchProductForMcp</b> 真实调用——不是查本地表，是现场问网关。</div>
+      <div class="chips"><span class="chip" id="c-query">POST /ocp/query</span><span class="chip" id="c-mode">ocp.query.keyword.v1</span></div>
       <div class="filters">
-        <div class="frow"><label>预算(标价)</label><input type="range" id="f-budget" min="12" max="22" step="1" value="22"><output id="o-budget">¥22</output></div>
-        <div class="frow"><label>关键词</label><input type="text" id="f-kw" placeholder="如：拿铁 / 美式 / 抹茶"></div>
+        <div class="frow"><label>预算(标价)</label><input type="range" id="f-budget" min="10" max="40" step="1" value="40"><output id="o-budget">¥40</output></div>
+        <div class="frow"><label>关键词</label><input type="text" id="f-kw" placeholder="如：拿铁 / 美式 / 抹茶 / 茉莉" value="拿铁"></div>
+        <div class="frow"><label></label><button class="btn small" id="b-search" style="margin:0">🔍 现场搜 MCP</button></div>
       </div>
       <div class="plist" id="plist"></div>
       <button class="btn" id="b-s2" disabled>先选一杯 →</button>
+      <div class="wire" id="wire-s2"></div>
     </section>
 
     <!-- S3 解析操作 -->
@@ -250,20 +270,22 @@ body{
       <div class="snote">OCP 的关键设计：目录不只告诉你"有什么"，还告诉你"能做什么"。<b>resolve</b> 返回这杯咖啡的全部操作入口（action_bindings）。</div>
       <div class="chips"><span class="chip">POST /ocp/resolve</span><span class="chip" id="c-entry">entry_0001</span></div>
       <table class="kv" id="bind-kv"></table>
-      <div class="hintbox">前两个入口经 <b>Bridge</b> 实时调用瑞幸官方 MCP；第三个"下单"入口——往下看。</div>
+      <div class="hintbox" id="bind-note">工具清单来自网关的<b>真实 tools/list</b>——4 个只读已接线，4 个写路径未接线。</div>
       <button class="btn" id="b-s3">调用订单预览（只读）→</button>
+      <div class="wire" id="wire-s3"></div>
     </section>
 
     <!-- S4 订单预览 -->
     <section class="step" id="s4">
       <hr class="dash">
-      <div class="stitle"><span class="snum">04</span><h2>订单预览 · 真实数据</h2></div>
-      <div class="snote">这是瑞幸官方 MCP <b>previewOrder</b> 返回的真实价格明细——只读预览，不创建订单。</div>
-      <div class="chips"><span class="chip live">⚡ MCP previewOrder（实时）</span></div>
+      <div class="stitle"><span class="snum">04</span><h2>订单预览 · 实时真调</h2></div>
+      <div class="snote" id="s4-note">这一步向瑞幸官方 MCP 发 <b>previewOrder</b>——价格、优惠、门店状态全部由网关当场返回。</div>
+      <div class="chips"><span class="chip live" id="c-preview">⚡ MCP previewOrder</span></div>
       <hr class="dash thin">
       <div class="ticket" id="ticket"></div>
       <button class="btn red" id="b-s4">💳 确认下单</button>
       <div class="livenote" style="text-align:center">↑ 按下会发生什么？</div>
+      <div class="wire" id="wire-s4"></div>
     </section>
 
     <!-- S5 403 闸门 -->
@@ -275,12 +297,13 @@ body{
           <span class="sbig">未下单</span>
           <span class="scode">create_order_not_wired</span>
         </div>
-        <p><b>这不是故障，是设计。</b>本作品的 AI 客户端从代码层就<b>没有接线</b> createOrder——白名单里只有 4 个只读工具（查店 / 搜品 / 详情 / 预览）。就算有人绕过页面直接调接口，也会被拒绝。</p>
+        <p id="gate-text"><b>这不是故障，是设计。</b>AI 客户端从代码层就<b>没有接线</b> createOrder——白名单里只有 4 个只读工具。</p>
         <div class="split">
           <div class="cell ai"><h3>🤖 交给 AI</h3><ul><li>发现目录</li><li>检索商品</li><li>比价筛选</li><li>实时预览</li></ul></div>
           <div class="cell human"><h3>🙋 自己决定</h3><ul><li>选哪一杯</li><li>确认下单</li><li>支付取餐</li></ul></div>
         </div>
         <button class="btn ghost" id="b-replay">↺ 重放这张小票</button>
+        <div class="wire" id="wire-s5"></div>
       </div>
     </section>
 
@@ -288,22 +311,29 @@ body{
     <footer class="rfoot" id="rfoot" style="display:none">
       <hr class="dash">
       <div class="fsec"><h4>◈ OCP 三角色 · 本作品架构</h4>
-        <div class="arch">Registration :8982  去哪查目录
+        <div class="arch">浏览器页面（本页）
+   │ 探测 → 有 Bridge 就真调，没有就回放
+   ▼
+Registration :8982  去哪查目录
 Catalog      :8981  检索/解析商品
-Provider       ───  抓瑞幸MCP→握手→同步
-Bridge       :8983  实时只读通道+403闸门
-                 ↓
-瑞幸官方 MCP 网关（Bearer 令牌，本机持有）</div>
+Bridge       :8983  持令牌 · 只读白名单 + 403 闸门
+   ▼
+瑞幸官方 MCP 网关（Bearer 令牌，仅本机持有）</div>
+      </div>
+      <div class="fsec"><h4>◈ 为什么页面不能直连瑞幸网关（实测）</h4>
+        · 网关对带 <span style="font-family:var(--mono)">Origin</span> 的请求<b>不回</b> Access-Control-Allow-Origin，OPTIONS 预检直接 401<br>
+        · <span style="font-family:var(--mono)">/.well-known/oauth-*</span> 元数据全部 403，浏览器内 OAuth 授权不可行<br>
+        · 令牌是个人账号的，课件 S23 明令不得写进作品 → 只能由本机 Bridge 持有
       </div>
       <div class="fsec"><h4>◈ 安全边界</h4>
-        · 本页为<b>静态录制回放</b>：零密钥、零真实交易、不收集任何个人信息<br>
-        · 令牌只存本机 <span style="font-family:var(--mono)">~/.luckin/.env</span>，从不写入作品（课件红线）<br>
-        · 只读白名单双保险：客户端 READONLY_TOOLS + Bridge 403 闸门
+        · <b>零密钥上公网</b>：本页不含任何令牌；Bridge 只接受作品页来源的跨域请求<br>
+        · 令牌只存本机 <span style="font-family:var(--mono)">~/.luckin/.env</span>，从不写入作品<br>
+        · 只读白名单双保险：客户端 <span style="font-family:var(--mono)">READONLY_TOOLS</span> + Bridge 403 闸门
       </div>
       <div class="fsec"><h4>◈ 出处</h4>
         · 课堂：AI 技术应用与实操 · 第五讲《Agent Studio 从点单到创造》<br>
         · 协议：<a href="https://github.com/Open-Commerce-Protocol/OCP-Catalog" target="_blank" rel="noopener">Open-Commerce-Protocol / OCP-Catalog</a>（MIT）<br>
-        · 数据：瑞幸官方 MCP · <span id="f-shop"></span> · 采集于 <span id="f-time"></span>
+        · 数据：瑞幸官方 MCP · <span id="f-shop"></span> · <span id="f-time"></span>
       </div>
       <div class="sign">— 谢 谢 观 看 · 请 投 我 一 票 ☕ —</div>
     </footer>
@@ -313,28 +343,110 @@ Bridge       :8983  实时只读通道+403闸门
 <script src="data.js"></script>
 <script>
 (function(){
-  var D = window.LUCKIN_DATA;
+  "use strict";
+  var D = window.LUCKIN_DATA;              // 录制回放数据（兜底用）
   var $ = function(id){ return document.getElementById(id); };
-  var state = { budget:22, kw:"", sel:null };
+  var BRIDGE = "http://127.0.0.1:8983";
+  var ZJU = { lng: 120.0861, lat: 30.3086 };
+
+  var state = {
+    budget: 40, kw: "拿铁",
+    live: false,                          // 是否连上 Bridge
+    shop: null, items: [], sel: null,
+    tools: null,                          // 真实 tools/list
+    busy: false
+  };
   var cur = 0;
 
   function fmt(n){ return "¥" + Number(n).toFixed(1); }
-  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/&/g,"&amp;").replace(/"/g,"&quot;"); }
   function bjTime(iso){
+    if(!iso) return "";
     var d = new Date(new Date(iso).getTime() + 8*3600*1000);
     return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0")
       +" "+String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+"（北京时间）";
   }
+  function clockNow(){
+    var d = new Date(new Date().getTime() + 8*3600*1000);
+    return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+":"+String(d.getUTCSeconds()).padStart(2,"0");
+  }
 
-  /* 头部与页脚的真实门店信息 */
-  $("r-store").textContent = D.shop.name + " " + D.shop.number;
-  $("r-meta").innerHTML = esc(D.shop.address) + "<br>" +
-    "营业 " + esc(D.shop.hours) + " · 距图书馆定位点 " + D.shop.distance + "km · deptId=" + D.shop.dept_id + "<br>" +
-    "收银员：AI Agent（DeepSeek Harness）· " + bjTime(D.fetched_at);
-  $("f-shop").textContent = D.shop.name;
-  $("f-time").textContent = bjTime(D.fetched_at);
+  /* ===== HTTP 工具 ===== */
+  function getJSON(url, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = setTimeout(function(){ if(ctl) ctl.abort(); reject(new Error("timeout " + timeoutMs + "ms")); }, timeoutMs || 6000);
+      fetch(url, { signal: ctl ? ctl.signal : undefined, headers: { "Accept": "application/json" }, cache: "no-store" })
+        .then(function(r){ clearTimeout(timer); return r.json().then(function(j){ resolve({ status: r.status, body: j }); }); })
+        .catch(function(e){ clearTimeout(timer); reject(e); });
+    });
+  }
+  function postJSON(url, payload, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = setTimeout(function(){ if(ctl) ctl.abort(); reject(new Error("timeout")); }, timeoutMs || 6000);
+      fetch(url, {
+        method: "POST", signal: ctl ? ctl.signal : undefined,
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(payload), cache: "no-store"
+      }).then(function(r){ clearTimeout(timer); return r.json().then(function(j){ resolve({ status: r.status, body: j }); }); })
+        .catch(function(e){ clearTimeout(timer); reject(e); });
+    });
+  }
 
-  /* 进度轨 */
+  /* ===== Bridge 只读调用（双保险：白名单在服务端，本页也不发写工具） ===== */
+  var READONLY = ["queryShopList","searchProductForMcp","queryProductDetailInfo","previewOrder"];
+  function bridgeCall(tool, args){
+    if (READONLY.indexOf(tool) < 0) return Promise.reject(new Error("本页不发写工具：" + tool));
+    return getJSON(BRIDGE + "/bridge/call?tool=" + encodeURIComponent(tool) + "&args=" + encodeURIComponent(JSON.stringify(args)), 15000);
+  }
+
+  /* ===== 报文展示（真实 JSON-RPC） ===== */
+  function wireHTML(title, res){
+    var rpc = res.body && res.body.rpc;
+    var req = rpc ? rpc.request : null;
+    var ms = res.body && res.body.latency_ms;
+    var head = title + (ms != null ? " · " + ms + "ms" : "") + " · " + clockNow();
+    if (!req){
+      return '<details class="wirebox"><summary>' + esc(head) + '</summary>' +
+        '<div class="wirebody">HTTP ' + res.status + ' · ' + esc(JSON.stringify(res.body).slice(0, 700)) + '</div></details>';
+    }
+    var resp = rpc.response;
+    var inner = resp && resp.result && resp.result.content && resp.result.content[0] && resp.result.content[0].text;
+    return '<details class="wirebox"><summary>' + esc(head) + ' · 真实 JSON-RPC（点开看）</summary>' +
+      '<div class="wirebody"><b>→ request</b>\n' + esc(JSON.stringify(req)) + '\n\n<b>← response</b>\n' +
+      esc(inner ? inner.slice(0, 1400) : JSON.stringify(resp).slice(0, 1400)) + '</div></details>';
+  }
+  function wireErr(title, err){
+    return '<div class="wirebox err"><summary>' + esc(title) + ' · 失败</summary><div class="wirebody">' + esc(String(err && err.message || err)) + '</div></div>';
+  }
+
+  /* ===== 模式指示 ===== */
+  function paintMode(){
+    var box = $("modebox");
+    if (state.live){
+      box.className = "mode live";
+      box.innerHTML = '● <b>实时真调</b>：已连上本机 Bridge · 数据来自瑞幸 MCP 网关';
+      $("topbar-mode").innerHTML = '已连上本机 Bridge · <b>实时真调瑞幸 MCP</b>';
+    } else {
+      box.className = "mode replay";
+      box.innerHTML = '● <b>录制回放</b>：未探测到本机 Bridge（<span style="font-family:var(--mono)">127.0.0.1:8983</span>）· 用 ' + esc(bjTime(D.fetched_at)) + ' 采集的真实数据';
+      $("topbar-mode").innerHTML = '未探测到本机 Bridge · <b>回放录制数据</b>（同学打开也能看）';
+    }
+  }
+
+  function paintShop(){
+    var sh = state.shop || D.shop;
+    $("r-store").textContent = sh.name + " " + (sh.number || "");
+    $("r-meta").innerHTML = esc(sh.address || "") + "<br>" +
+      "营业 " + esc(sh.hours || "") + (sh.distance != null ? " · 距定位点 " + sh.distance + "km" : "") +
+      (sh.dept_id ? " · deptId=" + sh.dept_id : "") + "<br>" +
+      "状态：" + esc(sh.work_status || "") + (state.live ? " · " + clockNow() + " 实时" : " · " + esc(bjTime(D.fetched_at)) + " 采集");
+    $("f-shop").textContent = sh.name;
+    $("f-time").textContent = state.live ? "实时真调" : ("录制于 " + bjTime(D.fetched_at));
+  }
+
+  /* ===== 进度轨 / 步骤 ===== */
   function paintRail(){
     var spans = $("rail").children;
     for (var i=0;i<spans.length;i++){
@@ -342,16 +454,13 @@ Bridge       :8983  实时只读通道+403闸门
       spans[i].className = s < cur ? "done" : (s === cur ? "now" : "");
     }
   }
-
-  /* 步骤显示 */
   function show(n){
     cur = n;
     for (var i=0;i<=5;i++){
-      var el = $("s"+i);
-      if (!el) continue;
-      if (i === n){ el.classList.add("shown"); }
-      else if (i > n){ el.classList.remove("shown"); }
-      else { el.classList.add("shown"); el.style.animation="none"; }
+      var el = $("s"+i); if (!el) continue;
+      if (i === n) el.classList.add("shown");
+      else if (i > n) el.classList.remove("shown");
+      else { el.classList.add("shown"); el.style.animation = "none"; }
     }
     $("rfoot").style.display = n >= 4 ? "block" : "none";
     paintRail();
@@ -359,104 +468,284 @@ Bridge       :8983  实时只读通道+403闸门
     setTimeout(function(){ target.scrollIntoView({behavior:"smooth", block:"start"}); }, 60);
   }
 
-  /* S1 路由提示 */
-  $("hint-kv").innerHTML =
-    "<tr><td>catalog_id</td><td><b>cat_luckin_zju</b>（瑞幸咖啡·浙大紫金港目录）</td></tr>" +
-    "<tr><td>trust_tier</td><td>verified（HMAC-SHA256 签名注册）</td></tr>" +
-    "<tr><td>route_hint</td><td>manifest / query / resolve → 127.0.0.1:8981</td></tr>" +
-    "<tr><td>命中理由</td><td>关键词「咖啡」命中目录名与标签</td></tr>";
+  /* ===== S1：发现（live 时真调 Registration 节点） ===== */
+  function renderHint(hint, live){
+    var rows = "";
+    if (hint){
+      rows += "<tr><td>catalog_id</td><td><b>" + esc(hint.catalog_id) + "</b>（" + esc(hint.catalog_name || "") + "）</td></tr>";
+      rows += "<tr><td>trust_tier</td><td>" + esc(hint.trust_tier || "") + "</td></tr>";
+      rows += "<tr><td>route_hint</td><td>" + esc(hint.manifest_url || "") + "</td></tr>";
+    } else {
+      rows += "<tr><td>catalog_id</td><td><b>cat_luckin_zju</b>（瑞幸咖啡·浙大紫金港目录）</td></tr>" +
+              "<tr><td>trust_tier</td><td>verified（HMAC-SHA256 签名注册）</td></tr>" +
+              "<tr><td>route_hint</td><td>manifest / query / resolve → 127.0.0.1:8981</td></tr>";
+    }
+    $("hint-kv").innerHTML = rows;
+  }
+  function doDiscover(){
+    if (!state.live) { renderHint(null); return Promise.resolve(); }
+    return postJSON("http://127.0.0.1:8982/ocp/catalogs/search", {
+      ocp_version: "1.0", kind: "CatalogSearchRequest", query: "咖啡",
+      filters: { query_pack: "ocp.query.keyword.v1", supports_resolve: true }, limit: 5, explain: true
+    }, 6000).then(function(res){
+      var item = res.body && res.body.items && res.body.items[0];
+      if (item && item.route_hint){
+        renderHint({
+          catalog_id: item.catalog_id, catalog_name: item.catalog_name,
+          trust_tier: item.trust_tier + "（" + item.verification_status + "）",
+          manifest_url: item.route_hint.manifest_url
+        });
+        $("wire-s2").innerHTML = "";  // 预留
+      } else { renderHint(null); }
+    }).catch(function(){ renderHint(null); });
+  }
 
-  /* S2 商品列表 */
+  /* ===== S2：搜商品（live → 现场真调 MCP；replay → 本地过滤录制数据） ===== */
+  function replayItems(kw){
+    var k = (kw || "").trim().toLowerCase();
+    return D.items.filter(function(it){
+      if (Number(it.initial) > state.budget) return false;
+      if (k && (it.name + " " + it.addition).toLowerCase().indexOf(k) < 0) return false;
+      return true;
+    }).map(function(it){
+      return { id: it.id, name: it.name, sku: it.sku, initial: it.initial, estimate: it.estimate,
+               addition: it.addition, pic: it.pic, dept_id: D.shop.dept_id, live: false };
+    });
+  }
+  function additionOf(p){
+    var parts = [];
+    (p.productAttrs || []).forEach(function(a){
+      var s = a.productSubAttrs || [];
+      if (s.length) parts.push(s[0].attributeName || "");
+    });
+    return parts.filter(Boolean).join("/");
+  }
+  function liveSearch(){
+    if (!state.live){
+      state.items = replayItems(state.kw);
+      renderList();
+      $("wire-s2").innerHTML = '<div class="wirebox replay"><summary>回放模式 · 未发请求</summary><div class="wirebody">本机 Bridge 未启动，这里过滤的是录制数据。要看真实调用，请在本机运行 start_luckin.py 后刷新本页。</div></div>';
+      return Promise.resolve();
+    }
+    if (state.busy) return Promise.resolve();
+    state.busy = true;
+    $("plist").innerHTML = '<div class="pempty">正在向瑞幸 MCP 发 searchProductForMcp…</div>';
+    $("b-search").disabled = true;
+    return bridgeCall("searchProductForMcp", { deptId: state.shop.dept_id, query: state.kw || "" })
+      .then(function(res){
+        state.busy = false; $("b-search").disabled = false;
+        var data = res.body && res.body.data;
+        if (res.status !== 200 || !data){
+          state.items = [];
+          renderList();
+          $("wire-s2").innerHTML = wireErr("searchProductForMcp", res.body && res.body.reason || ("HTTP " + res.status));
+          return;
+        }
+        state.items = (data || []).map(function(p){
+          return { id: p.productId, name: p.productName, sku: p.skuCode,
+                   initial: p.initialPrice, estimate: p.estimatePrice,
+                   addition: additionOf(p), pic: p.pictureUrl,
+                   dept_id: state.shop.dept_id, fallback: !!p.fallback, live: true };
+        }).filter(function(it){ return Number(it.initial) <= state.budget; });
+        renderList();
+        $("wire-s2").innerHTML = wireHTML("searchProductForMcp", res);
+      })
+      .catch(function(e){
+        state.busy = false; $("b-search").disabled = false;
+        state.items = [];
+        renderList();
+        $("wire-s2").innerHTML = wireErr("searchProductForMcp", e);
+      });
+  }
+
   function renderList(){
     $("o-budget").textContent = "¥" + state.budget;
-    var kw = state.kw.trim().toLowerCase();
-    var items = D.items.filter(function(it){
-      if (Number(it.initial) > state.budget) return false;
-      if (kw && (it.name+it.addition).toLowerCase().indexOf(kw) < 0) return false;
-      return true;
-    });
     var html = "";
-    if (!items.length){
-      html = '<div class="pempty">这个预算里没有匹配商品——<br>试试把预算拉高或清空关键词</div>';
+    if (!state.items.length){
+      html = '<div class="pempty">没有匹配商品——<br>换个关键词（拿铁 / 美式 / 抹茶 / 茉莉）或拉高预算再搜</div>';
     }
-    items.forEach(function(it){
+    state.items.forEach(function(it){
       var sel = state.sel && state.sel.id === it.id;
-      html += '<button class="pitem'+(sel?" sel":"")+'" data-id="'+it.id+'">' +
-        '<span class="pimg">☕'+(it.pic?'<img src="'+esc(it.pic)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>' +
-        '<span class="pinfo"><span class="pname">'+esc(it.name)+'</span><span class="padd">'+esc(it.addition)+'</span></span>' +
-        '<span class="pprice"><span class="now2">'+fmt(it.estimate)+'</span><br><span class="was">'+fmt(it.initial)+'</span></span>' +
-        '</button>';
+      html += '<button class="pitem' + (sel ? " sel" : "") + '" data-id="' + it.id + '">' +
+        '<span class="pimg">☕' + (it.pic ? '<img src="' + esc(it.pic) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
+        '<span class="pinfo"><span class="pname">' + esc(it.name) + '</span>' +
+          '<span class="padd">' + esc(it.addition || "") + '</span></span>' +
+        '<span class="pprice"><span class="now2">' + fmt(it.estimate) + '</span><br>' +
+          '<span class="was">' + fmt(it.initial) + '</span></span></button>';
     });
-    html += '<div class="pempty" style="padding:6px 0">共 '+items.length+' 款 · 全部券后 ¥9.9（瑞幸真实新客价）</div>';
+    var tail = state.items.length ? ("共 " + state.items.length + " 款 · " + (state.live ? "瑞幸 MCP 现场返回" : "录制数据")) : "";
+    html += '<div class="pempty" style="padding:6px 0">' + esc(tail) + '</div>';
     $("plist").innerHTML = html;
     Array.prototype.forEach.call($("plist").querySelectorAll(".pitem"), function(btn){
       btn.addEventListener("click", function(){
         var id = Number(btn.getAttribute("data-id"));
-        for (var i=0;i<D.items.length;i++){ if (D.items[i].id===id) state.sel = D.items[i]; }
+        state.items.forEach(function(x){ if (x.id === id) state.sel = x; });
         renderList();
-        var b = $("b-s2");
-        b.disabled = false;
+        var b = $("b-s2"); b.disabled = false;
         b.textContent = "就选「" + state.sel.name + "」→";
       });
     });
   }
-  $("f-budget").addEventListener("input", function(){ state.budget = Number(this.value); renderList(); });
-  $("f-kw").addEventListener("input", function(){ state.kw = this.value; renderList(); });
 
-  /* S3 解析 */
+  /* ===== S3：解析 + 真实 tools/list ===== */
   function renderResolve(){
     var it = state.sel;
-    var idx = D.items.indexOf(it) + 1;
-    var eid = "entry_" + String(idx).padStart(4,"0");
-    $("c-entry").textContent = eid;
-    $("bind-kv").innerHTML =
-      "<tr><td>action_detail</td><td>🔍 实时商品详情<br><span style='font-family:var(--mono);font-size:11px'>MCP queryProductDetailInfo · 只读</span></td></tr>" +
-      "<tr><td>action_preview</td><td>🧾 实时订单预览<br><span style='font-family:var(--mono);font-size:11px'>MCP previewOrder · 只读，不创建订单</span></td></tr>" +
-      "<tr><td>action_checkout</td><td>🚫 下单（requires_user_confirmation）<br><span style='font-family:var(--mono);font-size:11px;color:var(--red)'>createOrder 未接线 → 403</span></td></tr>";
+    var idx = Math.max(1, state.items.indexOf(it) + 1);
+    $("c-entry").textContent = "entry_" + String(idx).padStart(4, "0");
+    var rows = "";
+    var tools = state.tools;
+    if (tools && tools.length){
+      tools.forEach(function(t){
+        rows += "<tr><td>" + esc(t.name) + "</td><td>" + (t.wired ? "✅ " : "🚫 ") + esc(t.description) +
+          "<br><span style='font-family:var(--mono);font-size:11px;color:" + (t.wired ? "var(--green)" : "var(--red)") + "'>" +
+          (t.wired ? "只读 · 已接线" : "未接线：" + esc(t.reason || "")) + "</span></td></tr>";
+      });
+    } else {
+      rows += "<tr><td>action_detail</td><td>🔍 实时商品详情 · queryProductDetailInfo</td></tr>" +
+              "<tr><td>action_preview</td><td>🧾 实时订单预览 · previewOrder（不创建订单）</td></tr>" +
+              "<tr><td>action_checkout</td><td>🚫 下单 · createOrder <span style='color:var(--red)'>未接线 → 403</span></td></tr>";
+    }
+    $("bind-kv").innerHTML = rows;
+    $("bind-note").innerHTML = tools && tools.length
+      ? "以上是网关 <b>真实 tools/list</b> 的全部 " + tools.length + " 个工具——4 个只读已接线，4 个写路径未接线。"
+      : "回放模式：本地预设的 3 个 action_bindings。";
+  }
+  function loadTools(){
+    if (!state.live) { state.tools = null; return Promise.resolve(); }
+    return getJSON(BRIDGE + "/bridge/tools", 8000).then(function(res){
+      state.tools = (res.body && res.body.tools) || null;
+    }).catch(function(){ state.tools = null; });
   }
 
-  /* S4 预览小票 */
-  function renderTicket(){
-    var it = state.sel, p = it.preview || {};
-    var total = p.total!=null?p.total:it.initial, disc = p.discount!=null?p.discount:it.estimate;
-    var priv = p.privilege!=null?p.privilege:(it.initial-it.estimate);
+  /* ===== S4：实时预览 ===== */
+  function renderTicketReplay(){
+    var it = state.sel;
+    var rec = D.items.filter(function(x){ return x.id === it.id; })[0];
+    var p = (rec && rec.preview) || {};
+    var total = p.total != null ? p.total : it.initial;
+    var disc = p.discount != null ? p.discount : it.estimate;
+    var priv = p.privilege != null ? p.privilege : (it.initial - it.estimate);
     $("ticket").innerHTML =
-      '<div class="tname">'+esc(it.name)+' ×1</div>' +
-      '<div class="tadd">规格：'+esc(p.addition||it.addition)+'</div>' +
+      '<div class="tname">' + esc(it.name) + ' ×1</div>' +
+      '<div class="tadd">规格：' + esc(p.addition || it.addition) + '</div>' +
       '<hr class="dash thin">' +
-      '<div class="trow"><span>标价 totalInitialPrice</span><span>'+fmt(total)+'</span></div>' +
-      '<div class="trow"><span>优惠 privilegeMoney</span><span style="color:var(--green)">-'+fmt(priv)+'</span></div>' +
-      '<div class="trow"><span>门店 '+esc(D.shop.name)+'</span><span>'+esc(p.work_status||D.shop.work_status)+'</span></div>' +
-      '<div class="trow total"><span>应付</span><span class="big">'+fmt(disc)+'</span></div>' +
-      '<span class="replaytag">📼 真实网关数据 · 录制回放于 '+bjTime(D.fetched_at)+'</span>' +
-      '<div class="livenote">现场演示时，这一步由 Bridge(:8983) 实时调用瑞幸 MCP，价格随真实优惠浮动——今晚就抓到过默认规格从「热」变「冰」、skuCode 随之改变。</div>';
+      '<div class="trow"><span>标价 totalInitialPrice</span><span>' + fmt(total) + '</span></div>' +
+      '<div class="trow"><span>优惠 privilegeMoney</span><span style="color:var(--green)">-' + fmt(priv) + '</span></div>' +
+      '<div class="trow"><span>门店 ' + esc(D.shop.name) + '</span><span>' + esc(p.work_status || D.shop.work_status) + '</span></div>' +
+      '<div class="trow total"><span>应付</span><span class="big">' + fmt(disc) + '</span></div>' +
+      '<span class="replaytag">📼 录制回放 · ' + esc(bjTime(D.fetched_at)) + ' 采集</span>';
+    $("wire-s4").innerHTML = '<div class="wirebox replay"><summary>回放模式 · 未发请求</summary><div class="wirebody">本机 Bridge 未启动，这里是录制数据。启动 start_luckin.py 后刷新本页即可看到真实 previewOrder 报文。</div></div>';
+  }
+  function livePreview(){
+    var it = state.sel;
+    $("ticket").innerHTML = '<div class="pempty">正在向瑞幸 MCP 发 previewOrder…</div>';
+    return bridgeCall("previewOrder", {
+      deptId: it.dept_id || state.shop.dept_id,
+      productList: [{ amount: 1, productId: it.id, skuCode: it.sku }]
+    }).then(function(res){
+      var p = res.body && res.body.data;
+      if (res.status !== 200 || !p){
+        $("ticket").innerHTML = '<div class="pempty">previewOrder 失败：' + esc((res.body && res.body.reason) || ("HTTP " + res.status)) + '</div>';
+        $("wire-s4").innerHTML = wireHTML("previewOrder", res);
+        return;
+      }
+      var info = (p.productInfoList || [{}])[0];
+      var shop = p.shopInfo || {};
+      $("ticket").innerHTML =
+        '<div class="tname">' + esc(info.name || it.name) + ' ×' + esc(info.amount || 1) + '</div>' +
+        '<div class="tadd">规格：' + esc(info.additionDesc || it.addition) + '</div>' +
+        '<hr class="dash thin">' +
+        '<div class="trow"><span>标价 totalInitialPrice</span><span>' + fmt(p.totalInitialPrice) + '</span></div>' +
+        '<div class="trow"><span>优惠 privilegeMoney</span><span style="color:var(--green)">-' + fmt(p.privilegeMoney) + '</span></div>' +
+        '<div class="trow"><span>门店 ' + esc(shop.deptName || state.shop.name) + '</span><span>' + esc(shop.workStatus || "") + '</span></div>' +
+        '<div class="trow total"><span>应付</span><span class="big">' + fmt(p.discountPrice) + '</span></div>' +
+        '<span class="replaytag live">⚡ 实时 · 网关当场返回 · ' + esc(clockNow()) + '</span>';
+      if (shop.workStatus) { state.shop.work_status = shop.workStatus; paintShop(); }
+      $("wire-s4").innerHTML = wireHTML("previewOrder", res);
+    }).catch(function(e){
+      $("ticket").innerHTML = '<div class="pempty">previewOrder 失败：' + esc(String(e && e.message || e)) + '</div>';
+      $("wire-s4").innerHTML = wireErr("previewOrder", e);
+    });
   }
 
-  /* S5 盖章 */
+  /* ===== S5：403 闸门 ===== */
   function slamStamp(){
-    var st = $("stamp");
-    st.classList.remove("slam");
-    void st.offsetWidth;
-    st.classList.add("slam");
+    var st = $("stamp"); st.classList.remove("slam"); void st.offsetWidth; st.classList.add("slam");
+  }
+  function liveGate(){
+    $("gate-text").innerHTML = '<b>这不是故障，是设计。</b>刚才页面真的向 Bridge 请求了 <b>createOrder</b>——被服务端白名单当场拒绝：';
+    return getJSON(BRIDGE + "/bridge/order?format=json", 8000).then(function(res){
+      $("wire-s5").innerHTML = '<details class="wirebox err"><summary>createOrder · HTTP ' + res.status + ' · 真实拒绝（点开看）</summary>' +
+        '<div class="wirebody"><b>→ request</b>\nGET /bridge/order\n\n<b>← response</b>\n' + esc(JSON.stringify(res.body, null, 1).slice(0, 1200)) + '</div></details>';
+    }).catch(function(e){ $("wire-s5").innerHTML = wireErr("createOrder", e); });
   }
 
-  /* 按钮接线 */
-  $("b-start").addEventListener("click", function(){ show(1); });
-  $("b-s1").addEventListener("click", function(){ show(2); renderList(); });
-  $("b-s2").addEventListener("click", function(){ if(!state.sel)return; renderResolve(); show(3); });
-  $("b-s3").addEventListener("click", function(){ renderTicket(); show(4); });
-  $("b-s4").addEventListener("click", function(){ show(5); slamStamp(); });
+  /* ===== 启动：探测 Bridge → 真调 queryShopList ===== */
+  function detectBridge(){
+    return getJSON(BRIDGE + "/bridge/health", 2500).then(function(res){
+      if (res.status !== 200 || !res.body || !res.body.live) throw new Error("not live");
+      state.live = true;
+      return bridgeCall("queryShopList", { longitude: ZJU.lng, latitude: ZJU.lat });
+    }).then(function(res){
+      var shops = res.body && res.body.data;
+      if (res.status !== 200 || !shops || !shops.length) throw new Error("no shops");
+      var s = shops[0];
+      state.shop = {
+        name: s.deptName, number: s.number, address: s.address,
+        hours: (s.workTimeStart || "") + "-" + (s.workTimeEnd || ""),
+        distance: s.distance, work_status: s.workStatus, dept_id: s.deptId
+      };
+      return getJSON(BRIDGE + "/bridge/tools", 8000).then(function(t){
+        state.tools = (t.body && t.body.tools) || null;
+      }).catch(function(){ state.tools = null; });
+    }).catch(function(){
+      state.live = false; state.shop = null; state.tools = null;
+    });
+  }
+
+  /* ===== 按钮接线 ===== */
+  $("b-start").addEventListener("click", function(){ doDiscover(); show(1); });
+  $("b-s1").addEventListener("click", function(){ show(2); liveSearch(); });
+  $("b-search").addEventListener("click", function(){ liveSearch(); });
+  $("b-s2").addEventListener("click", function(){ if (!state.sel) return; renderResolve(); show(3); });
+  $("b-s3").addEventListener("click", function(){
+    show(4);
+    if (state.live) livePreview(); else renderTicketReplay();
+  });
+  $("b-s4").addEventListener("click", function(){ show(5); slamStamp(); if (state.live) liveGate(); });
   $("b-replay").addEventListener("click", function(){
-    state = { budget:22, kw:"", sel:null };
-    $("f-budget").value = 22; $("f-kw").value = "";
+    state.sel = null;
     $("b-s2").disabled = true; $("b-s2").textContent = "先选一杯 →";
-    for (var i=1;i<=5;i++){ var el=$("s"+i); el.classList.remove("shown"); el.style.animation=""; }
+    for (var i=1;i<=5;i++){ var el = $("s"+i); el.classList.remove("shown"); el.style.animation = ""; }
+    ["wire-s2","wire-s3","wire-s4","wire-s5"].forEach(function(id){ $(id).innerHTML = ""; });
     $("rfoot").style.display = "none";
     show(0);
-    window.scrollTo({top:0,behavior:"smooth"});
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
+  $("f-budget").addEventListener("input", function(){
+    state.budget = Number(this.value);
+    if (state.live) liveSearch(); else { state.items = replayItems(state.kw); renderList(); }
+  });
+  $("f-kw").addEventListener("change", function(){ state.kw = this.value.trim(); liveSearch(); });
+  $("f-kw").addEventListener("keydown", function(ev){ if (ev.key === "Enter"){ state.kw = this.value.trim(); liveSearch(); } });
 
+  /* ===== 初始化 ===== */
+  paintMode();
+  paintShop();
+  state.items = replayItems(state.kw);
   renderList();
+  detectBridge().then(function(){
+    paintMode();
+    paintShop();
+    if (state.live){
+      $("start-hint").textContent = "已连上本机 Bridge · 每一步都是真实 JSON-RPC 调用";
+      liveSearch();
+    } else {
+      $("start-hint").textContent = "回放模式 · 同学直接打开也能完整试玩";
+      state.items = replayItems(state.kw);
+      renderList();
+    }
+  });
 })();
 </script>
 </body>
